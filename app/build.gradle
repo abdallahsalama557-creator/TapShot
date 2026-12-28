@@ -1,0 +1,42 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'app.tapshot'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.tapshot'
+        minSdk 29
+        targetSdk 35
+        versionCode 8
+        versionName '1.7.0'
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64' }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    packaging { jniLibs { useLegacyPackaging = true } }
+    androidResources { noCompress += 'zip' }
+}
+
+dependencies {
+    implementation 'com.alphacephei:vosk-android:0.3.75@aar'
+    implementation 'net.java.dev.jna:jna:5.17.0@aar'
+}
+
+// Reassemble the bundled Vosk model from the repository's two parts.
+def modelParts = [file("model/model.zip.part1"), file("model/model.zip.part2")]
+def generatedModelDir = layout.buildDirectory.dir("generated/assets/vosk")
+android.sourceSets.main.assets.srcDir(generatedModelDir)
+tasks.register("prepareVoskModel") {
+    inputs.files(modelParts)
+    outputs.file(generatedModelDir.map { it.file("model.zip") })
+    doLast {
+        def output = generatedModelDir.get().file("model.zip").asFile
+        output.parentFile.mkdirs()
+        output.withOutputStream { dest ->
+            modelParts.each { part -> part.withInputStream { src -> dest << src } }
+        }
+    }
+}
+tasks.named("preBuild").configure { dependsOn("prepareVoskModel") }
